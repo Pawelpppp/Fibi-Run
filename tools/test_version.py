@@ -31,7 +31,9 @@ def main():
     with sync_playwright() as p:
         br = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
         page = br.new_page(viewport={'width': 1136, 'height': 640})
-        page.route('**/api/scores', mock)
+        page.route('**/api/scores**', mock)
+        page.route('**/api/health**', mock)
+        page.route('**/*azurewebsites.net/**', mock)
         page.on('pageerror', lambda e: errs.append(f'PAGEERR {e}'))
         page.goto(base, wait_until='domcontentloaded')
         page.wait_for_function("() => window.__arekGame && window.__arekGame.scene.isActive('Title')", timeout=8000)

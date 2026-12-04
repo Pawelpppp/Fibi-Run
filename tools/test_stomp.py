@@ -89,7 +89,8 @@ def main():
     with sync_playwright() as p:
         br = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
         page = br.new_page(viewport={'width': 1136, 'height': 640})
-        page.route('**/api/scores', mock)
+        page.route('**/api/scores**', mock)
+        page.route('**/api/health**', mock)
         page.route('**/*azurewebsites.net/**', mock)
         page.route('**/*goatcounter*', block_goat)
         page.route('**/gc.zgo.at/**', block_goat)

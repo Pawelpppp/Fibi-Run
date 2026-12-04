@@ -44,7 +44,9 @@ def new_page(br, touch=False, mission=1):
     pg = ctx.new_page()
     pg.on('pageerror', lambda e: errs.append('PAGEERR ' + str(e)[:200]))
     pg.on('console', lambda m: errs.append('console.error ' + m.text[:200]) if m.type == 'error' and 'Failed to load resource' not in m.text else None)
-    pg.route('**/api/scores', mock)
+    pg.route('**/api/scores**', mock)
+    pg.route('**/api/health**', mock)
+    pg.route('**/*azurewebsites.net/**', mock)
     sep = '&' if '?' in BASE else '?'
     pg.goto(f'{BASE}{sep}mission={mission}&nointro' + ('&touch' if touch else '')); pg.wait_for_timeout(1500)
     if touch: pg.touchscreen.tap(300, 300)

@@ -176,10 +176,12 @@ Tablica jest **wspólna dla wszystkich graczy** — wyniki idą do Azure Functio
 
 `https://fibirun-scores-a3hea0bphtf2aaer.polandcentral-01.azurewebsites.net/api/scores`
 
-- **GET** — top 20 (`nick`, `score`, `time_ms`, `created_at`)
-- **POST** — JSON `{nick, score, time_ms}` (`Content-Type: application/json`); czas krótszy niż 1 s jest przed wysyłką podnoszony do 1000 ms (wymóg API)
+- **GET** — top 20 (`nick`, `score`, `time_ms`, `created_at`); gra dodaje `?game=fibi` (API przyjmuje też `wikary` i `gra`, domyślnie `fibi`)
+- **POST** — JSON `{nick, score, time_ms}` (`Content-Type: application/json`); czas krótszy niż 1 s jest przed wysyłką podnoszony do 1000 ms (wymóg API); ten sam parametr `?game=fibi`. Timeout ok. 20 s i **jedno** ponowienie przy HTTP 5xx, przekroczeniu czasu albo błędzie sieci (przy 4xx bez ponowienia).
 
-CORS dopuszcza tylko **`https://pawelpppp.github.io`** oraz **`http://localhost`** (port 80, bez numeru portu w adresie; `http://localhost:8000` już nie przejdzie). Otwarcie gry jako `file://` albo z innej domeny nie przejdzie przez CORS — wtedy gra spada na zapis lokalny i pokazuje adnotację **OFFLINE** (wpis nie ginie). To samo przy błędzie sieci.
+Przy starcie strony, jeszcze zanim wstanie Phaser, idzie od razu nieblokujący **GET** `/api/health` (rozgrzewka uśpionego Azure / SQL). Odpowiedź (`200 {"status":"ok"}` albo `503 {"status":"error"}`) nie jest pokazywana w tablicy; błąd rozgrzewki jest po cichu ignorowany, bez komunikatu.
+
+CORS dopuszcza tylko **`https://pawelpppp.github.io`** oraz **`http://localhost`** (port 80, bez numeru portu w adresie; `http://localhost:8000` już nie przejdzie). Otwarcie gry jako `file://` albo z innej domeny nie przejdzie przez CORS — wtedy gra spada na zapis lokalny i pokazuje adnotację **OFFLINE** (wpis nie ginie). To samo przy błędzie sieci (po wyczerpaniu ponowienia zapisu).
 
 Opcjonalnie zamiast Azure można ustawić [Supabase](https://supabase.com): wyczyść `API_URL` i wklej `SUPABASE_URL` oraz `SUPABASE_ANON_KEY` (schemat w `docs/supabase-scores.sql`). `API_URL` ma pierwszeństwo, gdy oba są wypełnione.
 

@@ -172,7 +172,8 @@ def main():
         br = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
 
         def hook(page):
-            page.route('**/api/scores', mock)
+            page.route('**/api/scores**', mock)
+            page.route('**/api/health**', mock)
             page.route('**/*azurewebsites.net/**', mock)
             def block_goat(route):
                 route.abort()

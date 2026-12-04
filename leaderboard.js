@@ -2,9 +2,12 @@
 /* =====================================================================
    Fibi Run - tablica wyników
    Domyślnie wspólny serwer (CFG.LEADERBOARD.API_URL, Azure Function
-   albo dowolny REST: GET/POST /api/scores). Opcjonalnie Supabase
+   albo dowolny REST: GET/POST /api/scores?game=fibi). Opcjonalnie Supabase
    (SUPABASE_URL + SUPABASE_ANON_KEY). Zawsze kopia w localStorage
    (klucz fibi_leaderboard). Przy błędzie sieci zapis zostaje lokalny.
+   Przy starcie strony: nieblokujący GET /api/health rozgrzewa uśpione
+   Azure / SQL (błędy po cichu, bez blokowania ładowania). POST: timeout
+   ~20 s i jedno ponowienie przy 5xx / timeout / błędzie sieci (nie przy 4xx).
    ===================================================================== */
 (function (global) {
     const STORE_KEY = 'fibi_leaderboard';
@@ -96,26 +99,87 @@
         return apiEnabled() || supabaseEnabled();
     }
 
-    function apiUrl() { return cfg().API_URL.trim().replace(/\/$/, ''); }
+    const DEFAULT_API_URL = 'https://fibirun-scores-a3hea0bphtf2aaer.polandcentral-01.azurewebsites.net/api/scores';
+    const GAME = 'fibi';
+    let postTimeoutMs = 20000;
+    let warmupPromise = null;
+
+    function apiUrl() {
+        if (typeof CFG !== 'undefined' && CFG.LEADERBOARD && Object.prototype.hasOwnProperty.call(CFG.LEADERBOARD, 'API_URL')) {
+            return (CFG.LEADERBOARD.API_URL || '').trim().replace(/\/$/, '');
+        }
+        return DEFAULT_API_URL;
+    }
+
+    function scoresUrl() {
+        const base = apiUrl();
+        if (!base) return '';
+        return base + (base.indexOf('?') >= 0 ? '&' : '?') + 'game=' + GAME;
+    }
+
+    function healthUrl() {
+        const base = apiUrl();
+        if (!base) return '';
+        if (/\/api\/scores\/?$/i.test(base)) return base.replace(/\/api\/scores\/?$/i, '/api/health');
+        return base.replace(/\/?$/, '') + '/api/health';
+    }
 
     function restList() {
-        return fetch(apiUrl(), { headers: { Accept: 'application/json' } }).then(r => {
+        const url = scoresUrl();
+        if (!url) return Promise.reject(new Error('api disabled'));
+        return fetch(url, { headers: { Accept: 'application/json' } }).then(r => {
             if (!r.ok) throw new Error('api ' + r.status);
             return r.json();
         }).then(rows => sortEntries((Array.isArray(rows) ? rows : []).map(validEntry).filter(Boolean)));
     }
 
+    function fetchPost(url, body, timeoutMs) {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), timeoutMs);
+        return fetch(url, {
+            method: 'POST',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+            signal: ctrl.signal,
+        }).finally(() => clearTimeout(t));
+    }
+
+    function retryablePostFailure(r, err) {
+        if (r) return r.status >= 500;
+        if (!err) return false;
+        const name = err.name || '';
+        if (name === 'AbortError' || name === 'TimeoutError') return true;
+        if (typeof err.status === 'number' && err.status >= 400 && err.status < 500) return false;
+        return true;                  // sieć / typ / inne
+    }
+
     function restInsert(entry) {
         const e = forRemote(entry);
         if (!e) return restList();
-        return fetch(apiUrl(), {
-            method: 'POST',
-            headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-            body: JSON.stringify(e),
-        }).then(r => {
-            if (!r.ok) throw new Error('api ' + r.status);
-            return restList();
+        const url = scoresUrl();
+        if (!url) return Promise.reject(new Error('api disabled'));
+        const once = () => fetchPost(url, e, postTimeoutMs);
+        const run = (retried) => once().then(r => {
+            if (r.ok) return restList();
+            if (!retried && retryablePostFailure(r, null)) return run(true);
+            throw new Error('api ' + r.status);
+        }, err => {
+            if (!retried && retryablePostFailure(null, err)) return run(true);
+            throw err;
         });
+        return run(false);
+    }
+
+    /** Fire-and-forget GET /api/health — rozgrzewka Azure (cold start / uśpiony SQL). Nie blokuje ładowania. */
+    function warmup() {
+        if (warmupPromise) return warmupPromise;
+        const url = healthUrl();
+        if (!url) {
+            warmupPromise = Promise.resolve(null);
+            return warmupPromise;
+        }
+        warmupPromise = fetch(url, { headers: { Accept: 'application/json' } }).then(() => null, () => null);
+        return warmupPromise;
     }
 
     function sbHeaders(extra) {
@@ -185,6 +249,12 @@
             return Math.max(0, Date.now() - runStartedAt);
         },
         startedAt() { return runStartedAt; },
+        setPostTimeoutMs(ms) {
+            const n = Number(ms);
+            if (Number.isFinite(n) && n > 0) postTimeoutMs = n;
+            return postTimeoutMs;
+        },
+        warmup,
         list() {
             if (!remoteEnabled()) return Promise.resolve({ rows: localList(), offline: false, remote: false });
             return fetchRemoteList()
@@ -204,4 +274,5 @@
     };
 
     global.FibiLeaderboard = api;
+    warmup();                         // od razu, jeszcze zanim załaduje się game.js / Phaser
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,2 +1,2 @@
-window.FIBI_VERSION='1.52';
-window.FIBI_VERSION_SHA='b279ee2';
+window.FIBI_VERSION='1.53';
+window.FIBI_VERSION_SHA='7c3b15a';
