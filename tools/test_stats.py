@@ -91,6 +91,7 @@ def run_case(p, httpd_port, name, origin_host, code, expect_script, start_game=F
 
     page.route('**/api/scores**', mock_scores)
     page.route('**/api/health**', mock_scores)
+    page.route('**/api/gametime**', mock_scores)
     page.route('**/*azurewebsites.net/**', mock_scores)
     page.route('**://gc.zgo.at/**', on_gc)
     page.route('**://*.goatcounter.com/**', on_gc)

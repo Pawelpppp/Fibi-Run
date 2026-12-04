@@ -34,6 +34,7 @@ def new_page(br, mission):
     pg.on('console', lambda m: errs.append('console.error ' + m.text[:200]) if m.type == 'error' and 'Failed to load resource' not in m.text else None)
     pg.route('**/api/scores**', mock)
     pg.route('**/api/health**', mock)
+    pg.route('**/api/gametime**', mock)
     pg.route('**/*azurewebsites.net/**', mock)
     pg.goto(f'{BASE}{"&" if "?" in BASE else "?"}mission={mission}&nointro'); pg.wait_for_timeout(1500)
     pg.mouse.click(300, 300); pg.wait_for_timeout(300)

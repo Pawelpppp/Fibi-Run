@@ -67,6 +67,7 @@ def run(variant, touch, how):
         page = ctx.new_page()
         page.route('**/api/scores**', mock)
         page.route('**/api/health**', mock)
+        page.route('**/api/gametime**', mock)
         page.route('**/*azurewebsites.net/**', mock)
         page.on('console', lambda m: errs.append(f'{variant}/{how}: {m.type}: {m.text}') if m.type in ('error', 'warning') and not noisy(m.text) else None)
         page.on('pageerror', lambda e: errs.append(f'{variant}/{how}: PAGEERR {e}'))

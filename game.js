@@ -1189,6 +1189,7 @@ class TitleScene extends Phaser.Scene {
             this.starting = true;
             if (window.FibiLeaderboard) FibiLeaderboard.startRun();
             if (window.FibiStats && typeof window.FibiStats.startGame === 'function') window.FibiStats.startGame();
+            if (window.FibiPlaytime) FibiPlaytime.startSession();
             audioSfx('click');
             this.cameras.main.fadeOut(180, 12, 8, 24);
             // ?mission=N (1..6) - skok do misji (test / debug); bez parametru normalny start z intrem
@@ -1559,6 +1560,7 @@ class PlayScene extends Phaser.Scene {
     }
 
     create() {
+        if (window.FibiPlaytime) FibiPlaytime.startSession();
         this.state = 'play';
         this.mode = 'run';          // 'run' | 'rush' | 'arrive' | 'boss' | 'bossend' | 'ending'
         this.level = this.startLevel;
@@ -3258,6 +3260,7 @@ class PlayScene extends Phaser.Scene {
     freezeRun() {
         if (this.runEnded) return;
         this.runEnded = true;
+        if (window.FibiPlaytime) FibiPlaytime.endSession();
         this.runTimeMs = window.FibiLeaderboard ? FibiLeaderboard.elapsedMs() : 0;
         if (this.timeTxt && window.FibiLeaderboard) this.timeTxt.setString(FibiLeaderboard.formatTime(this.runTimeMs));
         if (this._banner) { this._banner.forEach(o => { this.tweens.killTweensOf(o); o.destroy(); }); this._banner = null; }
@@ -3327,7 +3330,10 @@ class PlayScene extends Phaser.Scene {
         if (window.FibiLeaderboard) FibiLeaderboard.startRun();
         this.scene.restart();
     }
-    toMenu() { audioStop(0.2); this.scene.start('Title'); }
+    toMenu() {
+        if (window.FibiPlaytime) FibiPlaytime.endSession();
+        audioStop(0.2); this.scene.start('Title');
+    }
 }
 
 

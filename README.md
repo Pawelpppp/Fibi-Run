@@ -27,6 +27,8 @@ window.FIBI_STATS = { GOATCOUNTER_CODE: 'TWOJ-KOD' };
 
 Zamień `TWOJ-KOD` na kod ze swojego konta (panel jest pod `https://KOD.goatcounter.com`). Dopóki zostaje placeholder, skrypt się nie ładuje. Wejścia z `localhost`, `127.0.0.1` i `file://` nie są liczone. Przy starcie **NEW GAME** wysyłane jest zdarzenie `start-gry`.
 
+Osobno liczony jest **czas gry**. Sesja zaczyna się przy **NEW GAME** (ten sam moment co `start-gry`; obejmuje intro) oraz przy **TRY AGAIN** / **PLAY AGAIN** po końcu poprzedniej. Przy game over, wygranej, powrocie do menu albo gdy karta/strona znika (`pagehide` / `visibilitychange`), idzie dokładnie **jeden** POST na `/api/gametime?game=fibi` (ten sam host co tablica wyników) z ciałem `{session_start, session_end, duration_seconds, device_id}`. Czas to liczba całkowita 1–86400 s; sesje krótsze niż 1 s są pomijane. `device_id` to losowy identyfikator (`[A-Za-z0-9-_]{1,64}`), trzymany w `localStorage` (`fibi_device_id`). Przy zamykaniu karty używany jest `navigator.sendBeacon`. Błędy (w tym 404) są ignorowane po cichu, bez komunikatu. W przeciwieństwie do GoatCounter pomiary idą też z localhost (w testach API jest mockowane). Ukrycie karty w trakcie gry zamyka sesję; po powrocie do widocznej karty, jeśli rozgrywka nadal trwa, zaczyna się nowa sesja.
+
 ## Fabuła w skrócie
 
 
@@ -214,6 +216,7 @@ index.html              # strona, CDN Phaser, styl komunikatu "obróć telefon"
 game.js                 # cała gra: CFG, tekstury, sceny Boot/Title/Intro/Play/Board
 audio.js                # muzyka chiptune i efekty (Web Audio), przycisk/klawisz mute
 leaderboard.js          # tablica wyników: Azure Function (API_URL) + localStorage, opcjonalnie Supabase
+playtime.js             # czas gry: sesje i POST /api/gametime (sendBeacon przy wyjściu)
 version.js              # window.FIBI_VERSION = 1.N (N = liczba commitów; aktualizowane hookiem / write_version.sh)
 docs/pages-workflow.yml # docelowy workflow Pages (skopiować do .github/workflows/pages.yml, gdy token ma zakres workflow)
 docs/supabase-scores.sql # schemat tabeli scores i polityki RLS (wspólna tablica)
@@ -221,7 +224,7 @@ tools/process_assets.py # przetwarzanie oryginalnych grafik -> assets/game + ass
 tools/write_version.sh  # lokalne wyliczenie 1.N z liczby commitów
 tools/pre-commit        # hook git: wpisuje wersję przed commitem
 tools/install-version-hook.sh  # instalacja hooka w klonie
-tools/test_*.py         # testy Playwright (menu, błyskawica, scena zamrożenia i miecz); API tablicy mockowane
+tools/test_*.py         # testy Playwright (menu, błyskawica, scena zamrożenia i miecz); API Azure mockowane
 assets/
 ├── sprites/            # oryginały (Arek, Kamil, auto, Fibi, casual) + podglądy *_x4.png
 │   ├── arek_casual_run6_1..6.png   # casual: bieg, 6 klatek

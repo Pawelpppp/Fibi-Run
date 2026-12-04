@@ -91,6 +91,7 @@ def main():
         page = br.new_page(viewport={'width': 1136, 'height': 640})
         page.route('**/api/scores**', mock)
         page.route('**/api/health**', mock)
+        page.route('**/api/gametime**', mock)
         page.route('**/*azurewebsites.net/**', mock)
         page.route('**/*goatcounter*', block_goat)
         page.route('**/gc.zgo.at/**', block_goat)
